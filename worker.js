@@ -51,7 +51,11 @@ async function kernelStatus(env) {
   const d = await kaggle(env, "GetKernelSessionStatus", {
     userName: KAGGLE_USER, kernelSlug: KAGGLE_SLUG,
   });
-  return (d.status || "UNKNOWN").toString().toUpperCase();
+  // proto JSON 省略默认值: QUEUED=0 时 status 字段缺失
+  if (d.status === undefined || d.status === null) return "QUEUED";
+  const names = ["QUEUED","RUNNING","COMPLETE","ERROR","CANCEL_REQUESTED","CANCEL_ACKNOWLEDGED","NEW_SCRIPT"];
+  if (typeof d.status === "number") return names[d.status] || "UNKNOWN";
+  return d.status.toString().toUpperCase();
 }
 
 async function boot(env) {
