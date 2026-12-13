@@ -6,6 +6,8 @@ UPSTREAM = ("127.0.0.1", 8080)
 CFG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.json")
 _lock = threading.Lock()
 _state = {"state": "ready", "current": None, "target": None, "message": ""}
+_last_activity = [time.time()]
+def _touch(): _last_activity[0] = time.time()
 def _cfg():
     try:
         with open(CFG_PATH) as f: return json.load(f)
@@ -74,6 +76,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def _proxy(self, method):
+        if self.path.startswith("/v1/"): _touch()
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else None
         conn = http.client.HTTPConnection(*UPSTREAM, timeout=600)
@@ -150,6 +153,7 @@ class H(BaseHTTPRequestHandler):
                 cur = _state["current"] or cfg.get("current")
                 _state.update(state="switching", current=cur, target=key,
                               message="正在下载/加载模型…")
+            _touch()
             threading.Thread(target=_switch, args=(key,), daemon=True).start()
             self._json(202, {"ok": True, "target": key}); return
         self._proxy("POST")
@@ -167,7 +171,17 @@ def _stop_session():
     time.sleep(2)
     os._exit(0)
 
+def _idle_watch():
+    limit = int(os.environ.get("IDLE_STOP_SEC", "1800"))
+    while True:
+        time.sleep(60)
+        if os.environ.get("ALLOW_STOP") == "1" and limit > 0 and time.time() - _last_activity[0] > limit:
+            print(f"idle {limit}s, auto stop session", flush=True)
+            _stop_session()
+            return
+
 if __name__ == "__main__":
+    threading.Thread(target=_idle_watch, daemon=True).start()
     port = int(os.environ.get("UI_PORT", "7860"))
     print(f"UI on http://127.0.0.1:{port}", flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
