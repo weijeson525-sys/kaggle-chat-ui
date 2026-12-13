@@ -3,7 +3,7 @@
 # 界面文件在 github.com/weijeson525-sys/kaggle-chat-ui
 # 打开打印出的链接即可对话；用完点界面里的「停止 Session」
 # ==========================================================
-import os, re, subprocess, threading, time, urllib.request
+import json, os, re, subprocess, threading, time, urllib.request
 
 UI_DIR = "/kaggle/working/kaggle_ui"
 os.makedirs(UI_DIR, exist_ok=True)
@@ -13,6 +13,10 @@ RAW = "https://raw.githubusercontent.com/weijeson525-sys/kaggle-chat-ui/main/"
 for name, dest in [("index.html", "index.html"), ("server.py", "kaggle_ui_server.py")]:
     urllib.request.urlretrieve(RAW + name, os.path.join(UI_DIR, dest))
 print("✅ 界面文件已拉取")
+# 模型切换配置：界面下拉切换时后端按此重启 llama serve；已下载模型走 llama.cpp 缓存不重复下载
+with open(os.path.join(UI_DIR, "models.json"), "w") as f:
+    json.dump({"current": MODEL, "llama_bin": LLAMA_BIN, "ctx": CTX_SIZE,
+               "models": MODELS}, f, ensure_ascii=False)
 
 subprocess.run("pkill -f 'kaggle_ui_server' || true", shell=True)
 subprocess.run("pkill -f 'cloudflared tunnel' || true", shell=True)

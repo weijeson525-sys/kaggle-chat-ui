@@ -68,7 +68,13 @@ dialog .pri{background:#d97757;color:#fff;border:none}
 </aside>
 <main>
 <header>
-<button id="burger">☰</button><span class="dot" id="dot"></span><span id="model">连接中…</span>
+<button id="burger">☰</button><span class="dot" id="dot"></span>
+<select id="modelsel" title="切换模型（真切换：后端重启 llama serve，未缓存模型需先下载）" style="max-width:340px;padding:6px 8px;border:1px solid #ddd2bf;border-radius:10px;background:#fffdf8;font-size:13.5px">
+<option value="qwen4u">千问4无审 qwen4u · 无审对话/代码（默认）</option>
+<option value="qwen4">千问4审查版 qwen4 · 官方原版对照</option>
+<option value="inkling">Inkling-2-Mini · 轻量快速</option>
+<option value="qwen38">Qwen3.8-27B · 上代大模型对照</option>
+</select><span id="switchmsg" style="font-size:12.5px;color:#b5442c"></span>
 <div class="hbtn">
 <label title="开启后模型先思考再回答，慢但更准"><input type="checkbox" id="thinking"> 深度思考</label>
 <label title="温度：越低越稳，越高越发散">温度 <span id="tv">0.7</span> <input type="range" id="temp" min="0" max="1.5" step="0.1" value="0.7"></label>
@@ -151,10 +157,28 @@ $("input").oninput=autoGrow;
 $("input").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}};
 $("send").onclick=send;
 $("stop").onclick=()=>aborter&&aborter.abort();
+let switching=false;
 async function loadModel(){
  try{const r=await fetch("/v1/models");const j=await r.json();
-  modelId=j.data?.[0]?.id||"模型";$("model").textContent=modelId;$("dot").classList.add("ok");}
- catch(e){$("model").textContent="模型未就绪，稍后刷新";}}
+  modelId=j.data?.[0]?.id||"模型";$("dot").classList.add("ok");}
+ catch(e){$("dot").classList.remove("ok");}
+ try{const r=await fetch("/api/model-status");const j=await r.json();
+  if(j.current)$("modelsel").value=j.current;}catch(e){}}
+$("modelsel").onchange=async e=>{
+ const key=e.target.value;
+ if(!confirm("切换到 "+e.target.selectedOptions[0].textContent+"？\n后端将重启模型服务，未缓存的模型需先下载（几分钟），期间不能发送。")){loadModel();return;}
+ switching=true;$("send").disabled=true;$("input").disabled=true;
+ $("switchmsg").textContent="⏳ 切换中：下载/加载模型…";$("dot").classList.remove("ok");
+ try{
+  const r=await fetch("/api/switch-model",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})});
+  if(!r.ok)throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,150));
+  while(true){await new Promise(res=>setTimeout(res,4000));
+   const st=await (await fetch("/api/model-status")).json();
+   if(st.state==="ready"){$("switchmsg").textContent="✅ 切换完成";break;}
+   if(st.state==="error")throw new Error(st.message||"切换失败");}}
+ catch(err){$("switchmsg").textContent="⚠️ "+err.message;}
+ switching=false;$("send").disabled=false;$("input").disabled=false;loadModel();
+ setTimeout(()=>$("switchmsg").textContent="",8000);};
 async function generate(){
  const c=curConv();if(!c||generating)return;
  generating=true;$("send").disabled=true;$("stop").style.display="inline-block";
