@@ -26,10 +26,12 @@ def _start_model(key):
         if not _health(1): break
         time.sleep(1)
     time.sleep(2)
-    cmd = [cfg.get("llama_bin") or "llama", "serve", "-hf", m["hf"],
-           "--host", "127.0.0.1", "--port", "8080", "-ngl", "99",
-           "-c", str(cfg.get("ctx") or 32768), "-fa", "on",
-           "-ctk", "q8_0", "-ctv", "q8_0"]
+    cmd = [cfg.get("llama_bin") or "llama", "serve", "-hf", m["hf"]]
+    if m.get("hf_file"):
+        cmd += ["--hf-file", m["hf_file"]]
+    cmd += ["--host", "127.0.0.1", "--port", "8080", "-ngl", "99",
+            "-c", str(cfg.get("ctx") or 32768), "-fa", "on",
+            "-ctk", "q8_0", "-ctv", "q8_0"]
     log = open("/kaggle/working/llama_server.log", "ab")
     proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
     start = time.time()
@@ -124,7 +126,8 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/api/model-status":
             cfg = _cfg()
             if _state["current"] is None: _state["current"] = cfg.get("current")
-            self._json(200, dict(_state, models={k: v.get("name", k)
+            self._json(200, dict(_state, models={k: {"name": v.get("name", k),
+                        "sampling": v.get("sampling") or {}}
                         for k, v in cfg.get("models", {}).items()}))
         else:
             self._proxy("GET")

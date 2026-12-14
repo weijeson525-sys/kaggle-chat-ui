@@ -17,18 +17,22 @@ time.sleep(2)
 if AUTO_CLEAN_CACHE:
     cache_dir = os.path.expanduser("~/.cache/llama.cpp")
     if os.path.isdir(cache_dir):
-        keep_key = SELECTED["hf"].split("/")[-1].split(":")[0].lower()
+        keep_keys = [SELECTED["hf"].split("/")[-1].split(":")[0].lower()]
+        if SELECTED.get("hf_file"):
+            keep_keys.append(SELECTED["hf_file"].lower())
         for p in glob.glob(os.path.join(cache_dir, "*")):
-            if keep_key not in os.path.basename(p).lower():
+            if not any(k in os.path.basename(p).lower() for k in keep_keys):
                 try:
                     if os.path.isdir(p): shutil.rmtree(p)
                     else: os.remove(p)
                 except Exception: pass
 
-cmd = [LLAMA_BIN, "serve", "-hf", SELECTED["hf"],
-       "--host", HOST, "--port", str(PORT),
-       "-ngl", "99", "-c", str(CTX_SIZE),
-       "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"]
+cmd = [LLAMA_BIN, "serve", "-hf", SELECTED["hf"]]
+if SELECTED.get("hf_file"):
+    cmd += ["--hf-file", SELECTED["hf_file"]]
+cmd += ["--host", HOST, "--port", str(PORT),
+        "-ngl", "99", "-c", str(CTX_SIZE),
+        "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"]
 print("正在下载并加载模型到双 T4 显存（首次下载约 2~3 分钟）...")
 print("启动命令:", " ".join(cmd))
 log_f = open(LOG_FILE, "w")
