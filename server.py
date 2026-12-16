@@ -126,7 +126,8 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/api/model-status":
             cfg = _cfg()
             if _state["current"] is None: _state["current"] = cfg.get("current")
-            self._json(200, dict(_state, models={k: {"name": v.get("name", k),
+            self._json(200 if _state["state"] == "ready" else 503,
+                       dict(_state, models={k: {"name": v.get("name", k),
                         "sampling": v.get("sampling") or {}}
                         for k, v in cfg.get("models", {}).items()}))
         else:

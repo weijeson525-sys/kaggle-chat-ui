@@ -25,7 +25,10 @@ async function probeOrigin(env) {
       headers: originHeaders(env),
       signal: AbortSignal.timeout(4000),
     });
-    if (r.ok) { readyCacheUntil = Date.now() + 10000; return true; }
+    if (r.ok) {
+      const st = await r.json().catch(() => ({}));
+      if (st.state === "ready") { readyCacheUntil = Date.now() + 10000; return true; }
+    }
   } catch (e) {}
   return false;
 }
